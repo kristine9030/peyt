@@ -1,0 +1,10 @@
+# Your private data must never be uploaded with the code.
+storage
+.html
+node_modules
+src
+tools
+package.json
+package-lock.json
+tsconfig.json
+README.md

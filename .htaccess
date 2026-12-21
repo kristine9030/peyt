@@ -1,0 +1,10 @@
+Options -Indexes
+DirectoryIndex index.php
+<FilesMatch "(\.md|^\.html)$">
+    Require all denied
+</FilesMatch>
+# developer files stay private
+RedirectMatch 403 "/(node_modules|src|tools)(/|$)"
+<FilesMatch "^(package(-lock)?|tsconfig)\.json$">
+    Require all denied
+</FilesMatch>

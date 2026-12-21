@@ -1,0 +1,10 @@
+# Private data: never commit
+storage/
+.env
+*.sqlite
+database-url.txt
+
+# Tools and leftovers
+node_modules/
+.html
+.claude/

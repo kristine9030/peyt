@@ -1,0 +1,19 @@
+{
+	frankenphp
+	auto_https off
+	admin off
+}
+
+:{$PORT:80} {
+	root * /app
+	encode gzip
+
+	# Only these are reachable from the web. Everything else does not exist.
+	@allowed path / /index.php /media.php /sw.js /assets/*
+	handle @allowed {
+		php_server
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
