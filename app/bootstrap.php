@@ -310,7 +310,7 @@ function lock_message(array $l): string
     if ($l['unlock_mode'] === 'scheduled' && $l['unlock_date']) {
         return 'Patience, baby. This one opens on ' . date('F j, Y', strtotime($l['unlock_date'])) . '. ♡';
     }
-    return 'Still sealed with a kiss. This one opens when your sender says it\'s time. ♡';
+    return 'Shhh, not yet, Doc. This little surprise is still wrapped, and it opens when your sender says it\'s time. ♡';
 }
 
 function has_new_letter(): bool
