@@ -22,6 +22,12 @@ header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
 
+// On Vercel the disk is wiped, so running without the database would silently lose everything.
+if (!is_cloud() && (getenv('VERCEL') || getenv('VERCEL_ENV'))) {
+    http_response_code(503);
+    exit('The database is not connected yet. In Vercel, connect the Neon database to this project and redeploy.');
+}
+
 start_session();
 $user = current_user();
 
@@ -47,7 +53,8 @@ $shared = ['door', 'home', 'letters', 'letter', 'peyt', 'journal', 'misses', 'ac
 $senderOnly = ['dashboard', 'manage-letters', 'edit-letter', 'manage-peyt', 'preview'];
 
 if (!user_by_role('sender')) {
-    $page = 'setup';
+    // Visitors never see the account-creation screen; only the owner can open it.
+    $page = setup_allowed() ? 'setup' : 'login';
 } elseif (!$user) {
     if ($page === 'setup' || !in_array($page, $public, true)) {
         if ($page !== 'login') redirect(url('login'));

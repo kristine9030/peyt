@@ -234,6 +234,13 @@ function record_attempt(string $who): void
     q('INSERT INTO attempts (who, at) VALUES (?,?)', [throttle_key($who), time()]);
 }
 
+/** The "create the sender account" screen exists only for the very first setup, by someone who holds the key. */
+function setup_allowed(): bool
+{
+    if (is_local_request()) return true;
+    return is_cloud() ? (string)getenv('SETUP_KEY') !== '' : is_file(STORAGE . '/setup-key.txt');
+}
+
 function is_local_request(): bool
 {
     return !is_cloud() && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
