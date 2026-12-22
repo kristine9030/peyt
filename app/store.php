@@ -37,7 +37,6 @@ function pg_connect_url(string $url): PDO
 
 function create_cloud_schema(PDO $pdo): void
 {
-    if ($pdo->query("SELECT to_regclass('public.files')")->fetchColumn() !== null) return;
     $pdo->beginTransaction();
     $pdo->exec('SELECT pg_advisory_xact_lock(7001)');   // two first visits must not collide
     $pdo->exec(<<<'SQL'
@@ -89,6 +88,9 @@ function create_cloud_schema(PDO $pdo): void
 /** Login sessions kept in the database so they survive restarts. */
 final class DbSessions implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    private ?string $loaded = null;      // the row found while checking the id, reused by read()
+    private ?int $loadedExpires = null;
+
     public function __construct(private int $lifetime) {}
     public function open(string $path, string $name): bool { return true; }
     public function close(): bool { return true; }
@@ -96,13 +98,17 @@ final class DbSessions implements SessionHandlerInterface, SessionIdInterface, S
 
     public function read(string $id): string|false
     {
-        $data = q('SELECT data FROM sessions WHERE id=? AND expires>?', [$id, time()])->fetchColumn();
-        return $data === false ? '' : (string)$data;
+        if ($this->loaded !== null) return $this->loaded;
+        $row = q('SELECT data, expires FROM sessions WHERE id=? AND expires>?', [$id, time()])->fetch();
+        return $row ? (string)$row['data'] : '';
     }
 
     public function validateId(string $id): bool
     {
-        return (bool)q('SELECT 1 FROM sessions WHERE id=? AND expires>?', [$id, time()])->fetchColumn();
+        $row = q('SELECT data, expires FROM sessions WHERE id=? AND expires>?', [$id, time()])->fetch();
+        $this->loaded = $row ? (string)$row['data'] : null;
+        $this->loadedExpires = $row ? (int)$row['expires'] : null;
+        return (bool)$row;
     }
 
     public function write(string $id, string $data): bool
@@ -112,7 +118,12 @@ final class DbSessions implements SessionHandlerInterface, SessionIdInterface, S
         return true;
     }
 
-    public function updateTimestamp(string $id, string $data): bool { return $this->write($id, $data); }
+    public function updateTimestamp(string $id, string $data): bool
+    {
+        // Nothing changed: only renew the expiry if it has been a while, to save a trip to the database.
+        if ($this->loadedExpires !== null && $this->loadedExpires > time() + $this->lifetime - 3600) return true;
+        return $this->write($id, $data);
+    }
     public function destroy(string $id): bool { q('DELETE FROM sessions WHERE id=?', [$id]); return true; }
     public function gc(int $max): int|false { return q('DELETE FROM sessions WHERE expires<?', [time()])->rowCount(); }
 }

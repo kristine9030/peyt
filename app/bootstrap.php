@@ -51,7 +51,16 @@ function db(): PDO
 
     if (is_cloud()) {
         $pdo = pg_connect_url(database_url());
-        create_cloud_schema($pdo);
+        // One query tells us both that the tables exist and that they are filled in.
+        // Each query crosses the internet to the database, so the fewer the faster.
+        try {
+            seed($pdo);
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '42P01') throw $e;   // 42P01: the tables are not there yet
+            create_cloud_schema($pdo);
+            seed($pdo);
+        }
+        return $pdo;
     } else {
         $pdo = open_sqlite();
     }
@@ -111,7 +120,9 @@ function open_sqlite(): PDO
 
 function seed(PDO $pdo): void
 {
-    if (!$pdo->query("SELECT 1 FROM settings WHERE name='seeded'")->fetch()) {
+    $done = $pdo->query("SELECT name FROM settings WHERE name IN ('seeded','surprises_seeded')")->fetchAll(PDO::FETCH_COLUMN);
+    if (count($done) === 2) return;
+    if (!in_array('seeded', $done, true)) {
         $pdo->beginTransaction();
         $st = $pdo->prepare('INSERT INTO letters (title, category, preview, body, position) VALUES (?,?,?,?,?)');
         foreach (require __DIR__ . '/seed.php' as $i => $l) {
@@ -120,7 +131,7 @@ function seed(PDO $pdo): void
         $pdo->exec("INSERT INTO settings (name, value) VALUES ('seeded','1')");
         $pdo->commit();
     }
-    if (!$pdo->query("SELECT 1 FROM settings WHERE name='surprises_seeded'")->fetch()) {
+    if (!in_array('surprises_seeded', $done, true)) {
         $pdo->beginTransaction();
         $st = $pdo->prepare('INSERT INTO surprises (message) VALUES (?)');
         foreach ([
